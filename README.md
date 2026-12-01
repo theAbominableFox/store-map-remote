@@ -101,6 +101,14 @@ Nobody can open the server's file directly any more. Instead:
 - Before every upload the previous file is copied to `dane/kopie/` (newest `MAPA_KOPIE`, default 30, kept).
   To restore one, upload it with *Wgraj Excel*, or copy it over `dane/mapa_dane.xlsx`.
 
+### Planned repairs in a calendar
+`http://<server>:8000/api/usterki.ics` is an iCal feed of the open incidents that have a *Przewidywana data rozwiązania*:
+one all-day event per incident on that date (title `🔧 <store> (<priority>)`, the comment and status as the description,
+the store's address as the location). A repair marked *naprawiona* drops out of the feed. Like the map itself it needs no
+login and answers only inside the LAN. To show it on the calendar-wall dashboard, add to its `calendars.json`:
+`{ "name": "Naprawy sklepów", "color": "#f28b82", "url": "http://<server>:8000/api/usterki.ics" }`.
+Calendar services in the cloud (Google Calendar, Outlook on the web) can't reach a LAN address.
+
 ## Running locally on Windows (testing)
 
 `start.bat` still works as before: it listens on localhost only and, without `MAPA_HASLO`, editing needs no login.

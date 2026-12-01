@@ -39,7 +39,7 @@ import urllib.parse
 import urllib.request
 import uuid
 import webbrowser
-from datetime import datetime, date
+from datetime import datetime, date, timedelta, timezone
 from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
 
 try:
@@ -519,6 +519,53 @@ def upload_xlsx(raw):
     return {"stores": len(stores), "incidents": len(inc), "orphans": orphans}
 
 
+# ---------------------------------------------------------------- calendar feed
+def _ics_text(s):
+    return (str(s).replace("\\", "\\\\").replace(";", "\\;").replace(",", "\\,")
+            .replace("\r\n", "\n").replace("\r", "\n").replace("\n", "\\n"))
+
+
+def _ics_fold(line):
+    """Split a content line into chunks of at most 75 octets (RFC 5545), never inside a UTF-8 character."""
+    out, cur, size = [], "", 0
+    for ch in line:
+        n = len(ch.encode("utf-8"))
+        if size + n > (75 if not out else 74):
+            out.append(cur)
+            cur, size = "", 0
+        cur += ch
+        size += n
+    out.append(cur)
+    return "\r\n ".join(out)
+
+
+def incidents_ics(d):
+    """Open incidents with a planned repair date (Data przewidywana) as all-day iCal events."""
+    addr_col = next((c for c in d.cols if re.search(r"adres", c, re.I)), None)
+    addr = {s.get(d.cols[0]): s.get(addr_col, "") for s in d.stores} if addr_col else {}
+    stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//mapa-sklepow//usterki//PL", "CALSCALE:GREGORIAN",
+             "X-WR-CALNAME:" + _ics_text("Naprawy sklepów")]
+    for i in d.inc:
+        if i.get("Status") == DONE:
+            continue
+        try:
+            day = datetime.strptime(str(i.get("Data przewidywana") or "")[:10], "%Y-%m-%d").date()
+        except ValueError:
+            continue
+        lines += ["BEGIN:VEVENT", f"UID:{i.get('ID') or uuid.uuid4().hex[:8]}@mapa-sklepow", "DTSTAMP:" + stamp,
+                  "DTSTART;VALUE=DATE:" + day.strftime("%Y%m%d"),
+                  "DTEND;VALUE=DATE:" + (day + timedelta(days=1)).strftime("%Y%m%d"),
+                  "SUMMARY:" + _ics_text(f"🔧 {i.get('POS', '')} ({i.get('Priorytet', '')})")]
+        if i.get("Komentarz"):
+            lines.append("DESCRIPTION:" + _ics_text(f"{i['Komentarz']}\n\nStatus: {i.get('Status', '')}"))
+        if addr.get(i.get("POS")):
+            lines.append("LOCATION:" + _ics_text(addr[i["POS"]]))
+        lines.append("END:VEVENT")
+    lines.append("END:VCALENDAR")
+    return ("\r\n".join(_ics_fold(l) for l in lines) + "\r\n").encode("utf-8")
+
+
 # ---------------------------------------------------------------- branding
 def brand_name():
     try:
@@ -637,6 +684,15 @@ class Handler(SimpleHTTPRequestHandler):
                 body = f.read()
             self.send_response(200)
             self.send_header("Content-Type", mime)
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+            return
+        if p.path == "/api/usterki.ics":  # planned repairs as a calendar feed (e.g. for calendar-wall)
+            with LOCK:
+                body = incidents_ics(read_all())
+            self.send_response(200)
+            self.send_header("Content-Type", "text/calendar; charset=utf-8")
             self.send_header("Content-Length", str(len(body)))
             self.end_headers()
             self.wfile.write(body)

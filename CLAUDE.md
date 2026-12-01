@@ -35,17 +35,19 @@ The only dependency is `openpyxl`.
 ## Layout
 
 - `server.py` – stdlib `ThreadingHTTPServer` + openpyxl. Serves `static/` and a JSON API:
-  `GET /api/data|/api/version|/api/auth|/api/xlsx|/api/geocode?q=`, `POST/PUT/DELETE /api/stores[/id]`,
+  `GET /api/data|/api/version|/api/auth|/api/xlsx|/api/usterki.ics|/api/geocode?q=`, `POST/PUT/DELETE /api/stores[/id]`,
   `/api/incidents[/id]`, `PUT /api/regions`, `POST /api/xlsx|/api/login|/api/logout`. (JSON export/import was removed
   on purpose – Excel download/upload replaces it.) Every request re-reads
   the whole file under `LOCK` and writes it back atomically (`.tmp` + `os.replace`).
 - Auth: stateless signed cookie `mapa_sesja` (`<expiry>.<hmac>`, key derived from `MAPA_HASLO`, 30 days, HttpOnly,
-  SameSite=Strict) + an Origin check on writes. All writes and `/api/geocode` need it; GETs of data/xlsx/export don't.
+  SameSite=Strict) + an Origin check on writes. All writes and `/api/geocode` need it; GETs of data/xlsx/usterki.ics don't.
   `/api/data` returns `editor`/`login`; the front end toggles `body.editor` – elements with class `ed` are editor-only,
   `view-only` viewer-only. Failed logins sleep 1 s under a global lock.
 - Branding: `GET /marka/logo|/marka/favicon` serve `<data dir>/marka/{logo,favicon}.{png,svg,jpg,webp,ico}` (env
   `MAPA_MARKA` overrides the folder), else the neutral `static/domyslne/*.svg`; `marka/nazwa.txt` → `brand` in
   `/api/data` → tab title "Mapa sklepów | <name>". Company logo/name never go into the repo (`marka/` is git-ignored).
+- `/api/usterki.ics` (`incidents_ics()`): open incidents with `Data przewidywana` as all-day iCal events (UID = incident
+  ID), no login; consumed by the calendar-wall dashboard via its `calendars.json`. CRLF + 75-octet folding per RFC 5545.
 - `backup(reason)` copies the data file to `<data dir>/kopie/` before an xlsx upload and prunes old ones.
 - `Dockerfile` + `docker-compose.yml`: data on the `./dane:/data` bind mount (a directory, so `os.replace` works),
   runs as uid 1000, `TZ=Europe/Warsaw`. Port binding uses `MAPA_ADRES` because Docker bypasses ufw.

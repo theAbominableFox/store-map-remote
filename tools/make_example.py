@@ -63,8 +63,10 @@ def main():
             "Lat": str(lat), "Lng": str(lng), "ID": f"{n:08x}",
         })
     due = {1: "2026-11-25", 2: "2026-11-28", 4: "2026-11-20"}   # przewidywana data rozwiązania
+    days = {1: "3"}                                              # dni naprawy
     inc = [{"ID": f"{0xa0 + n:08x}", "POS": pos, "Priorytet": prio, "Komentarz": text, "Status": st,
-            "Data zgłoszenia": rep, "Data zamknięcia": closed, "Data przewidywana": due.get(n, "")}
+            "Data zgłoszenia": rep, "Data zamknięcia": closed, "Data przewidywana": due.get(n, ""),
+            "Dni naprawy": days.get(n, "")}
            for n, (pos, prio, text, st, rep, closed) in enumerate(INCIDENTS, start=1)]
     regs = [{"Region": r, "Kolor": c, "Typ": t} for r, c, t in REGIONS]
 

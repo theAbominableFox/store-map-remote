@@ -401,7 +401,16 @@ function issueHtml(i) {
     <button class="st ed" data-a="iedit" title="Edytuj">✎</button>
     <button class="st x ed" data-a="idel" title="Usuń">×</button>
     <div class="m"><div>priorytet: ${esc(i.Priorytet)} · ${esc(i["Data zgłoszenia"])}${i["Data zamknięcia"] ? " → " + esc(i["Data zamknięcia"]) : ""}</div>
-      ${i["Data przewidywana"] ? `<div>przewidywane rozwiązanie: ${esc(i["Data przewidywana"].slice(0, 10))}</div>` : ""}</div></div>`;
+      ${i["Data przewidywana"] ? `<div>przewidywana naprawa: ${repairSpan(i)}</div>` : ""}</div></div>`;
+}
+// "2026-12-03" or "2026-12-03 – 2026-12-05 (3 dni)" from Data przewidywana + Dni naprawy
+function repairSpan(i) {
+  const start = i["Data przewidywana"].slice(0, 10);
+  const n = parseInt(i["Dni naprawy"], 10);
+  if (!(n > 1)) return esc(start);
+  const end = new Date(start + "T12:00:00Z");
+  end.setUTCDate(end.getUTCDate() + n - 1);
+  return `${esc(start)} – ${end.toISOString().slice(0, 10)} (${n} dni)`;
 }
 function storePopup(s) {
   const el = document.createElement("div");
@@ -535,7 +544,8 @@ function editIncident(i, store) {
     <div class="full"><label>Priorytet</label><div class="prio">${PRIORITIES.map((p) =>
       `<label style="--pc:${PRIO_COLOR[p]}"><input type="radio" name="Priorytet" value="${p}" ${i.Priorytet === p ? "checked" : ""}>${p}</label>`).join("")}</div></div>
     <label class="full">Opis usterki<textarea name="Komentarz" placeholder="Co nie działa, co trzeba zrobić…">${esc(i.Komentarz)}</textarea></label>
-    <label class="full">Przewidywana data rozwiązania<input type="date" name="Data przewidywana" value="${esc((i["Data przewidywana"] || "").slice(0, 10))}"></label>
+    <label>Przewidywana data naprawy<input type="date" name="Data przewidywana" value="${esc((i["Data przewidywana"] || "").slice(0, 10))}"></label>
+    <label title="Ile dni zajmie naprawa – tyle dni zajmie wpis w kalendarzu (puste = 1)">Czas naprawy (dni)<input type="number" name="Dni naprawy" min="1" max="365" step="1" placeholder="1" value="${esc(i["Dni naprawy"] || "")}"></label>
     <label class="full">Status<select name="Status">${options(STATUSES, i.Status, STATUS_LABEL)}</select></label>`;
   dialog(isNew ? "Nowa usterka" : "Edytuj usterkę", html, async (fd) => {
     const data = Object.fromEntries(fd.entries());

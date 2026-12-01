@@ -51,7 +51,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 STATIC = os.path.join(HERE, "static")
 
 APP_STORE_COLS = ["Status", "Lat", "Lng", "ID"]
-INCIDENT_COLS = ["ID", "POS", "Priorytet", "Komentarz", "Status", "Data zgłoszenia", "Data zamknięcia", "Data przewidywana"]
+INCIDENT_COLS = ["ID", "POS", "Priorytet", "Komentarz", "Status", "Data zgłoszenia", "Data zamknięcia", "Data przewidywana",
+                 "Dni naprawy"]
 REGION_COLS = ["Region", "Kolor", "Typ"]
 # Typ regionu: "sklepy" (zwykłe sklepy) albo "inne" (lokalizacje, które nie są sklepami – nie liczą się do statystyk)
 REGION_TYPES = ["sklepy", "inne"]
@@ -453,6 +454,10 @@ def mutate(method, kind, rid, data):
                 datetime.strptime(rec["Data przewidywana"], "%Y-%m-%d")
             except ValueError:
                 raise BadRequest("Nieprawidłowa przewidywana data rozwiązania (oczekiwano RRRR-MM-DD).")
+        if kind == "incidents" and rec["Dni naprawy"]:
+            if repair_days(rec["Dni naprawy"]) is None:
+                raise BadRequest(f"Czas naprawy: podaj liczbę dni od 1 do {MAX_REPAIR_DAYS}.")
+            rec["Dni naprawy"] = str(repair_days(rec["Dni naprawy"]))
         if kind == "incidents":
             check_incident(rec, d)
         else:
@@ -539,8 +544,22 @@ def _ics_fold(line):
     return "\r\n ".join(out)
 
 
+MAX_REPAIR_DAYS = 365
+
+
+def repair_days(v):
+    """'Dni naprawy' as an int 1..MAX_REPAIR_DAYS (Excel may give '3.0'); None if empty or invalid."""
+    try:
+        n = float(str(v).strip().replace(",", "."))
+    except ValueError:
+        return None
+    return int(n) if n.is_integer() and 1 <= n <= MAX_REPAIR_DAYS else None
+
+
 def incidents_ics(d):
-    """Open incidents with a planned repair date (Data przewidywana) as all-day iCal events."""
+    """Open incidents with a planned repair date (Data przewidywana) as all-day iCal events.
+
+    The event starts on that date and lasts 'Dni naprawy' days (1 when empty)."""
     addr_col = next((c for c in d.cols if re.search(r"adres", c, re.I)), None)
     addr = {s.get(d.cols[0]): s.get(addr_col, "") for s in d.stores} if addr_col else {}
     stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
@@ -555,7 +574,7 @@ def incidents_ics(d):
             continue
         lines += ["BEGIN:VEVENT", f"UID:{i.get('ID') or uuid.uuid4().hex[:8]}@mapa-sklepow", "DTSTAMP:" + stamp,
                   "DTSTART;VALUE=DATE:" + day.strftime("%Y%m%d"),
-                  "DTEND;VALUE=DATE:" + (day + timedelta(days=1)).strftime("%Y%m%d"),
+                  "DTEND;VALUE=DATE:" + (day + timedelta(days=repair_days(i.get("Dni naprawy")) or 1)).strftime("%Y%m%d"),
                   "SUMMARY:" + _ics_text(f"🔧 {i.get('POS', '')} ({i.get('Priorytet', '')})")]
         if i.get("Komentarz"):
             lines.append("DESCRIPTION:" + _ics_text(f"{i['Komentarz']}\n\nStatus: {i.get('Status', '')}"))

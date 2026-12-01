@@ -103,7 +103,7 @@ Nobody can open the server's file directly any more. Instead:
 
 ### Planned repairs in a calendar
 `http://<server>:8000/api/usterki.ics` is an iCal feed of the open incidents that have a *Przewidywana data rozwiązania*:
-one all-day event per incident on that date (title `🔧 <store> (<priority>)`, the comment and status as the description,
+one all-day event per incident, starting on that date and lasting *Czas naprawy (dni)* days (1 if empty) (title `🔧 <store> (<priority>)`, the comment and status as the description,
 the store's address as the location). A repair marked *naprawiona* drops out of the feed. Like the map itself it needs no
 login and answers only inside the LAN. To show it on the calendar-wall dashboard, add to its `calendars.json`:
 `{ "name": "Naprawy sklepów", "color": "#f28b82", "url": "http://<server>:8000/api/usterki.ics" }`.
@@ -163,7 +163,7 @@ When running locally on Windows, **close the file in Excel before saving from th
 
 - Sheet **POSy** (stores; always the first sheet): the store-list columns (POS Nazwa, Adres, Telefon, Data otwarcia, Region, Kierownik sklepu, Franczyzobiorca, Rodzaj, MPK; first column = store name; columns with "Adres", "Region",
   "Rodzaj" are recognised automatically) + `Status` (`aktywny`/`pending`), `Lat`, `Lng`, `ID`.
-- Sheet **Incydenty**: `ID, POS (store name), Priorytet (niski/średni/wysoki), Komentarz, Status (nowa/w trakcie/naprawiona), Data zgłoszenia, Data zamknięcia, Data przewidywana (predicted resolution date, optional)`.
+- Sheet **Incydenty**: `ID, POS (store name), Priorytet (niski/średni/wysoki), Komentarz, Status (nowa/w trakcie/naprawiona), Data zgłoszenia, Data zamknięcia, Data przewidywana (planned repair date, optional), Dni naprawy (how many days the repair takes, optional, empty = 1)`.
 - Sheet **Regiony**: `Region, Kolor, Typ` – `Typ` = `sklepy` or `inne` (locations that are not stores, e.g. warehouses; they appear on the map but don't count in the stores / nowe / franczyz tiles).
 - CSV: `file.csv` + `file_incydenty.csv` + `file_regiony.csv` (`;`, UTF-8).
 

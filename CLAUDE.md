@@ -46,8 +46,8 @@ The only dependency is `openpyxl`.
 - Branding: `GET /marka/logo|/marka/favicon` serve `<data dir>/marka/{logo,favicon}.{png,svg,jpg,webp,ico}` (env
   `MAPA_MARKA` overrides the folder), else the neutral `static/domyslne/*.svg`; `marka/nazwa.txt` → `brand` in
   `/api/data` → tab title "Mapa sklepów | <name>". Company logo/name never go into the repo (`marka/` is git-ignored).
-- `/api/usterki.ics` (`incidents_ics()`): open incidents with `Data przewidywana` as all-day iCal events (UID = incident
-  ID), no login; consumed by the calendar-wall dashboard via its `calendars.json`. CRLF + 75-octet folding per RFC 5545.
+- `/api/usterki.ics` (`incidents_ics()`): open incidents with `Data przewidywana` as all-day iCal events lasting
+  `Dni naprawy` days (UID = incident ID), no login; consumed by the calendar-wall dashboard via its `calendars.json`. CRLF + 75-octet folding per RFC 5545.
 - `backup(reason)` copies the data file to `<data dir>/kopie/` before an xlsx upload and prunes old ones.
 - `Dockerfile` + `docker-compose.yml`: data on the `./dane:/data` bind mount (a directory, so `os.replace` works),
   runs as uid 1000, `TZ=Europe/Warsaw`. Port binding uses `MAPA_ADRES` because Docker bypasses ufw.
@@ -62,7 +62,8 @@ The only dependency is `openpyxl`.
 - Sheet 1 (`POSy`, read by position, not by name): stores. Column 0 = store name (used as the key).
   Columns found by regex: `adres`, `region`, `rodzaj|typ`. App columns: `Status` (`aktywny`/`pending` = "nowe otwarcie"),
   `Lat`, `Lng`, `ID` (8-hex uuid).
-- `Incydenty`: `ID, POS, Priorytet, Komentarz, Status, Data zgłoszenia, Data zamknięcia, Data przewidywana` (optional `YYYY-MM-DD`).
+- `Incydenty`: `ID, POS, Priorytet, Komentarz, Status, Data zgłoszenia, Data zamknięcia, Data przewidywana, Dni naprawy` (date optional `YYYY-MM-DD` = first day
+  of the repair; days optional int 1–365, empty = 1, parsed by `repair_days()`).
   `POS` = store name; an incident **must** reference an existing store (server returns 400 otherwise).
   Priorities `niski/średni/wysoki`; statuses `nowa → w trakcie → naprawiona` (closing date is set by the server).
 - `Regiony`: `Region, Kolor, Typ`. `Typ = "inne"` marks non-store locations (e.g. "Inne lokalizacje" – warehouses):
